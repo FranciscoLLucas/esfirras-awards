@@ -566,75 +566,96 @@ function switchAdminTab(tab) {
     });
 }
 
-function renderAdminData() {
-    const votes = getStoredVotes();
-    document.getElementById("adminTotalVotes").textContent = votes.length;
+// Guarda os votos carregados do Firebase em memória para exportar JSON/CSV
+let adminVotesCache = [];
 
+async function fetchFirebaseVotes() {
+    const snapshot = await getDocs(collection(db, "votos"));
+    return snapshot.docs.map(docSnap => ({
+        id: docSnap.id,
+        ...docSnap.data()
+    }));
+}
+
+async function renderAdminData() {
     const resultsContainer = document.getElementById("adminTabResults");
-    resultsContainer.innerHTML = CATEGORIAS.map(cat => {
-        const counts = {};
-        cat.opcoes.forEach(opt => (counts[opt] = 0));
-        votes.forEach(v => {
-            const choice = v.escolhas[cat.id];
-            if (choice && counts[choice] !== undefined) counts[choice]++;
-        });
+    const votersContainer = document.getElementById("adminTabVoters");
+    resultsContainer.innerHTML = `<p class="text-sm text-zinc-400 col-span-full text-center py-8">Carregando votos do Firebase...</p>`;
 
-        const maxCount = Math.max(0, ...Object.values(counts));
+    try {
+        const votes = await fetchFirebaseVotes();
+        adminVotesCache = votes;
+        document.getElementById("adminTotalVotes").textContent = votes.length;
 
-        const barsHTML = cat.opcoes.map(opt => {
-            const c = counts[opt];
-            const pct = votes.length > 0 ? Math.round((c / votes.length) * 100) : 0;
-            const isLeader = votes.length > 0 && c === maxCount && c > 0;
+        // Renderiza contagem por categoria
+        resultsContainer.innerHTML = CATEGORIAS.map(cat => {
+            const counts = {};
+            cat.opcoes.forEach(opt => (counts[opt] = 0));
+            votes.forEach(v => {
+                const choice = v.escolhas && v.escolhas[cat.id];
+                if (choice && counts[choice] !== undefined) counts[choice]++;
+            });
+
+            const maxCount = Math.max(0, ...Object.values(counts));
+
+            const barsHTML = cat.opcoes.map(opt => {
+                const c = counts[opt];
+                const pct = votes.length > 0 ? Math.round((c / votes.length) * 100) : 0;
+                const isLeader = votes.length > 0 && c === maxCount && c > 0;
+
+                return `
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs gap-2">
+                            <span class="${isLeader ? "text-gold-200 font-bold" : "text-zinc-300"} truncate">
+                                ${isLeader ? "👑 " : ""}${escapeHtml(opt)}
+                            </span>
+                            <span class="text-zinc-400 tabular-nums shrink-0">${c} voto${c !== 1 ? "s" : ""} (${pct}%)</span>
+                        </div>
+                        <div class="h-2.5 bg-obsidian-950 rounded-full overflow-hidden border border-white/5">
+                            <div class="h-full rounded-full transition-all duration-500 ${isLeader ? "bg-gradient-to-r from-gold-500 to-gold-200" : "bg-zinc-600"}" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
 
             return `
-                <div class="space-y-1">
-                    <div class="flex items-center justify-between text-xs gap-2">
-                        <span class="${isLeader ? "text-gold-200 font-bold" : "text-zinc-300"} truncate">
-                            ${isLeader ? "👑 " : ""}${escapeHtml(opt)}
-                        </span>
-                        <span class="text-zinc-400 tabular-nums shrink-0">${c} voto${c !== 1 ? "s" : ""} (${pct}%)</span>
-                    </div>
-                    <div class="h-2.5 bg-obsidian-950 rounded-full overflow-hidden border border-white/5">
-                        <div class="h-full rounded-full transition-all duration-500 ${isLeader ? "bg-gradient-to-r from-gold-500 to-gold-200" : "bg-zinc-600"}" style="width: ${pct}%"></div>
-                    </div>
+                <div class="rounded-2xl bg-obsidian-950/90 border border-white/10 p-4 space-y-3">
+                    <h4 class="font-display font-bold text-sm text-gold-300">${escapeHtml(cat.titulo)}</h4>
+                    <div class="space-y-3">${barsHTML}</div>
                 </div>
             `;
         }).join("");
 
-        return `
-            <div class="rounded-2xl bg-obsidian-950/90 border border-white/10 p-4 space-y-3">
-                <h4 class="font-display font-bold text-sm text-gold-300">${escapeHtml(cat.titulo)}</h4>
-                <div class="space-y-3">${barsHTML}</div>
-            </div>
-        `;
-    }).join("");
-
-    const votersContainer = document.getElementById("adminTabVoters");
-    if (votes.length === 0) {
-        votersContainer.innerHTML = `<p class="text-sm text-zinc-500 text-center py-8">Nenhum voto registrado neste navegador ainda.</p>`;
-    } else {
-        votersContainer.innerHTML = votes
-            .slice()
-            .reverse()
-            .map(v => {
-                const escolhasHTML = CATEGORIAS.map(cat => `
-                    <div class="text-xs text-zinc-400">
-                        <span class="text-zinc-500">${escapeHtml(cat.titulo)}:</span>
-                        <span class="text-zinc-200 font-medium">${escapeHtml(v.escolhas[cat.id] || "-")}</span>
-                    </div>
-                `).join("");
-
-                return `
-                    <div class="rounded-2xl bg-obsidian-950 border border-white/10 p-4">
-                        <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-white/5">
-                            <span class="font-bold text-gold-200 text-sm">${escapeHtml(v.votante)}</span>
-                            <span class="text-[11px] text-zinc-500">${escapeHtml(v.dataHora)}</span>
+        // Renderiza lista de votantes
+        if (votes.length === 0) {
+            votersContainer.innerHTML = `<p class="text-sm text-zinc-500 text-center py-8">Nenhum voto registrado no Firebase ainda.</p>`;
+        } else {
+            votersContainer.innerHTML = votes
+                .slice()
+                .reverse()
+                .map(v => {
+                    const escolhasHTML = CATEGORIAS.map(cat => `
+                        <div class="text-xs text-zinc-400">
+                            <span class="text-zinc-500">${escapeHtml(cat.titulo)}:</span>
+                            <span class="text-zinc-200 font-medium">${escapeHtml((v.escolhas && v.escolhas[cat.id]) || "-")}</span>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${escolhasHTML}</div>
-                    </div>
-                `;
-            })
-            .join("");
+                    `).join("");
+
+                    return `
+                        <div class="rounded-2xl bg-obsidian-950 border border-white/10 p-4">
+                            <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-white/5">
+                                <span class="font-bold text-gold-200 text-sm">${escapeHtml(v.votante || "Anônimo")}</span>
+                                <span class="text-[11px] text-zinc-500">${escapeHtml(v.dataHora || "-")}</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">${escolhasHTML}</div>
+                        </div>
+                    `;
+                })
+                .join("");
+        }
+    } catch (err) {
+        console.error("Erro ao buscar votos do Firebase:", err);
+        resultsContainer.innerHTML = `<p class="text-sm text-red-400 col-span-full text-center py-8">Erro ao carregar votos do Firebase. Verifique se as Rules permitem leitura (read).</p>`;
     }
 }
 
