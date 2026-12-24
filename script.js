@@ -1,19 +1,34 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
 /**
  * =================================================================
- * 1. CONFIGURAÇÕES DO ORGANIZADOR (EDITE AQUI!)
+ * 1. CONFIGURAÇÃO DO FIREBASE (SUAS CREDENCIAIS)
+ * =================================================================
+ */
+const firebaseConfig = {
+    apiKey: "AIzaSyCB_5psqsLiraNV74Kq2EhlXCy_j3KBQvQ",
+    authDomain: "esfirras-awards.firebaseapp.com",
+    projectId: "esfirras-awards",
+    storageBucket: "esfirras-awards.firebasestorage.app",
+    messagingSenderId: "643448975012",
+    appId: "1:643448975012:web:2c7c6d7a77369ff2494031"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/**
+ * =================================================================
+ * 2. CONFIGURAÇÕES DO ORGANIZADOR
  * =================================================================
  */
 const SENHA_ADMIN = "admin123"; // <-- Troque aqui a senha do painel secreto
 const STORAGE_KEY = "esfirras_victin_awards_v1";
 
-// OPCIONAL: Para receber os votos de TODOS os amigos no GitHub Pages,
-// crie um formulário grátis no Formspree (https://formspree.io) e cole a URL aqui:
-// Exemplo: const ENDPOINT_VOTOS_ONLINE = "https://formspree.io/f/xyzabcde";
-const ENDPOINT_VOTOS_ONLINE = "";
-
 /**
  * =================================================================
- * 2. FOTOS DOS CANDIDATOS (COLE O CAMINHO OU LINK DE CADA FOTO!)
+ * 3. FOTOS DOS CANDIDATOS
  * =================================================================
  */
 const CANDIDATOS_FOTOS = {
@@ -59,7 +74,7 @@ const CANDIDATOS_FOTOS = {
 
 /**
  * =================================================================
- * 3. LISTA DE CATEGORIAS E INDICADOS
+ * 4. LISTA DE CATEGORIAS E INDICADOS
  * =================================================================
  */
 const CATEGORIAS = [
@@ -339,7 +354,7 @@ function updateProgress() {
 
 /**
  * =================================================================
- * ENVIO E ARMAZENAMENTO DOS VOTOS
+ * ENVIO E ARMAZENAMENTO DOS VOTOS (FIREBASE + LOCALSTORAGE)
  * =================================================================
  */
 async function handleVoteSubmit(e) {
@@ -348,6 +363,7 @@ async function handleVoteSubmit(e) {
     const voterName = document.getElementById("voterName").value.trim();
     const validationBox = document.getElementById("validationMessage");
     const validationText = document.getElementById("validationText");
+    const submitBtn = document.getElementById("submitBtn");
 
     if (!voterName) {
         validationText.textContent = "Por favor, digite seu nome ou apelido no topo antes de enviar.";
@@ -366,6 +382,12 @@ async function handleVoteSubmit(e) {
 
     validationBox.classList.add("hidden");
 
+    // Desabilita o botão enquanto envia
+    const originalBtnHTML = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Enviando...`;
+    lucide.createIcons();
+
     const voteRecord = {
         id: Date.now(),
         votante: voterName,
@@ -373,29 +395,34 @@ async function handleVoteSubmit(e) {
         escolhas: { ...currentSelections }
     };
 
-    // 1. Salva no localStorage
-    const existingVotes = getStoredVotes();
-    existingVotes.push(voteRecord);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(existingVotes));
+    try {
+        // 1. Envia para o Firebase Firestore
+        await addDoc(collection(db, "votos"), {
+            votante: voterName,
+            dataHora: voteRecord.dataHora,
+            criadoEm: serverTimestamp(),
+            escolhas: { ...currentSelections }
+        });
 
-    // 2. Se configurado Formspree/Web3Forms, envia online também
-    if (ENDPOINT_VOTOS_ONLINE) {
-        try {
-            await fetch(ENDPOINT_VOTOS_ONLINE, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                body: JSON.stringify(voteRecord)
-            });
-        } catch (err) {
-            console.warn("Não foi possível enviar para o endpoint online:", err);
-        }
+        // 2. Salva backup no localStorage
+        const existingVotes = getStoredVotes();
+        existingVotes.push(voteRecord);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(existingVotes));
+
+        fireConfetti();
+
+        document.getElementById("lastVoterName").textContent = voterName;
+        document.getElementById("alreadyVotedBanner").classList.remove("hidden");
+        openSuccessModal();
+    } catch (err) {
+        console.error("Erro ao salvar voto no Firebase:", err);
+        validationText.textContent = "Erro ao enviar seu voto para o servidor. Verifique sua conexão e tente novamente.";
+        validationBox.classList.remove("hidden");
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHTML;
+        lucide.createIcons();
     }
-
-    fireConfetti();
-
-    document.getElementById("lastVoterName").textContent = voterName;
-    document.getElementById("alreadyVotedBanner").classList.remove("hidden");
-    openSuccessModal();
 }
 
 function fireConfetti() {
@@ -467,7 +494,7 @@ function closeSuccessModal() {
 
 /**
  * =================================================================
- * PAINEL ADMIN SECRETO (CONTAGEM, EXPORTAÇÃO E LIMPAR VOTOS)
+ * PAINEL ADMIN SECRETO (CONTAGEM LOCAL, EXPORTAÇÃO E LIMPAR VOTOS)
  * =================================================================
  */
 function openAdminLogin() {
@@ -530,7 +557,6 @@ function renderAdminData() {
     const votes = getStoredVotes();
     document.getElementById("adminTotalVotes").textContent = votes.length;
 
-    // Aba 1: Resultados por Categoria
     const resultsContainer = document.getElementById("adminTabResults");
     resultsContainer.innerHTML = CATEGORIAS.map(cat => {
         const counts = {};
@@ -570,7 +596,6 @@ function renderAdminData() {
         `;
     }).join("");
 
-    // Aba 2: Lista de Votantes
     const votersContainer = document.getElementById("adminTabVoters");
     if (votes.length === 0) {
         votersContainer.innerHTML = `<p class="text-sm text-zinc-500 text-center py-8">Nenhum voto registrado neste navegador ainda.</p>`;
@@ -600,14 +625,12 @@ function renderAdminData() {
     }
 }
 
-// Exportar JSON
 function exportVotesJSON() {
     const votes = getStoredVotes();
     const blob = new Blob([JSON.stringify(votes, null, 2)], { type: "application/json" });
     downloadBlob(blob, "votos-esfirras-victin-awards.json");
 }
 
-// Exportar CSV
 function exportVotesCSV() {
     const votes = getStoredVotes();
     const headers = ["Votante", "Data/Hora", ...CATEGORIAS.map(c => c.titulo)];
@@ -636,7 +659,6 @@ function downloadBlob(blob, filename) {
     URL.revokeObjectURL(url);
 }
 
-// Limpar todos os votos
 function confirmClearVotes() {
     const modal = document.getElementById("clearConfirmModal");
     modal.classList.remove("hidden");
@@ -660,13 +682,11 @@ function clearAllVotes() {
     renderAdminData();
     closeClearConfirm();
 
-    // Mostra aviso de confirmação dentro do painel
     const toast = document.getElementById("adminToast");
     toast.classList.remove("hidden");
     lucide.createIcons();
 }
 
-// Escapa HTML para segurança
 function escapeHtml(str) {
     return String(str)
         .replace(/&/g, "&amp;")
@@ -675,3 +695,19 @@ function escapeHtml(str) {
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
 }
+
+// Expõe as funções para o HTML (necessário quando usa type="module")
+window.selectOption = selectOption;
+window.resetVoteForm = resetVoteForm;
+window.openSuccessModal = openSuccessModal;
+window.closeSuccessModal = closeSuccessModal;
+window.openAdminLogin = openAdminLogin;
+window.closeAdminLogin = closeAdminLogin;
+window.handleAdminLogin = handleAdminLogin;
+window.closeAdminPanel = closeAdminPanel;
+window.switchAdminTab = switchAdminTab;
+window.exportVotesJSON = exportVotesJSON;
+window.exportVotesCSV = exportVotesCSV;
+window.confirmClearVotes = confirmClearVotes;
+window.closeClearConfirm = closeClearConfirm;
+window.clearAllVotes = clearAllVotes;
