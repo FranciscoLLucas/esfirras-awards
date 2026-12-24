@@ -1,5 +1,13 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { 
+    getFirestore, 
+    collection, 
+    addDoc, 
+    getDocs, 
+    deleteDoc, 
+    doc, 
+    serverTimestamp 
+} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 
 /**
  * =================================================================
@@ -413,6 +421,7 @@ async function handleVoteSubmit(e) {
 
         document.getElementById("lastVoterName").textContent = voterName;
         document.getElementById("alreadyVotedBanner").classList.remove("hidden");
+        document.getElementById("votingForm").classList.add("hidden");
         openSuccessModal();
     } catch (err) {
         console.error("Erro ao salvar voto no Firebase:", err);
@@ -466,6 +475,10 @@ function checkIfAlreadyVoted() {
         const last = votes[votes.length - 1];
         document.getElementById("lastVoterName").textContent = last.votante;
         document.getElementById("alreadyVotedBanner").classList.remove("hidden");
+        document.getElementById("votingForm").classList.add("hidden");
+    } else {
+        document.getElementById("alreadyVotedBanner").classList.add("hidden");
+        document.getElementById("votingForm").classList.remove("hidden");
     }
 }
 
@@ -671,20 +684,36 @@ function closeClearConfirm() {
     modal.classList.remove("flex");
 }
 
-function clearAllVotes() {
-    localStorage.removeItem(STORAGE_KEY);
-    currentSelections = {};
-    document.getElementById("voterName").value = "";
-    document.getElementById("alreadyVotedBanner").classList.add("hidden");
+async function clearAllVotes() {
+    try {
+        // Busca todos os votos salvos no Firebase
+        const snapshot = await getDocs(collection(db, "votos"));
 
-    renderCategories();
-    updateProgress();
-    renderAdminData();
-    closeClearConfirm();
+        // Apaga um por um
+        const deletePromises = snapshot.docs.map((documento) =>
+            deleteDoc(doc(db, "votos", documento.id))
+        );
+        await Promise.all(deletePromises);
 
-    const toast = document.getElementById("adminToast");
-    toast.classList.remove("hidden");
-    lucide.createIcons();
+        // Limpa o localStorage e libera o formulário
+        localStorage.removeItem(STORAGE_KEY);
+        currentSelections = {};
+        document.getElementById("voterName").value = "";
+        document.getElementById("alreadyVotedBanner").classList.add("hidden");
+        document.getElementById("votingForm").classList.remove("hidden");
+
+        renderCategories();
+        updateProgress();
+        renderAdminData();
+        closeClearConfirm();
+
+        const toast = document.getElementById("adminToast");
+        toast.classList.remove("hidden");
+        lucide.createIcons();
+    } catch (err) {
+        console.error("Erro ao limpar votos no Firebase:", err);
+        alert("Não foi possível apagar do Firebase. Verifique as regras de segurança (Rules) no Console.");
+    }
 }
 
 function escapeHtml(str) {
@@ -698,7 +727,6 @@ function escapeHtml(str) {
 
 // Expõe as funções para o HTML (necessário quando usa type="module")
 window.selectOption = selectOption;
-window.resetVoteForm = resetVoteForm;
 window.openSuccessModal = openSuccessModal;
 window.closeSuccessModal = closeSuccessModal;
 window.openAdminLogin = openAdminLogin;
