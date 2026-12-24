@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Esfirras dos cornos e o victin Awards</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Fontes Google: Cinzel (estilo premiação/Oscar) e Inter (leitura limpa) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Ícones Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Efeito de Confetes -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+    <!-- Configuração Tailwind -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Cinzel', 'serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        gold: {
+                            100: '#FFF6D6',
+                            200: '#F5E1A4',
+                            300: '#E8C56E',
+                            400: '#D4AF37',
+                            500: '#B8901E',
+                            600: '#8F6B12',
+                        },
+                        obsidian: {
+                            950: '#070709',
+                            900: '#0F0F13',
+                            800: '#16161D',
+                            700: '#22222B',
+                        }
+                    },
+                    boxShadow: {
+                        'gold-glow': '0 0 25px -5px rgba(212, 175, 55, 0.35)',
+                        'gold-glow-strong': '0 0 30px -2px rgba(212, 175, 55, 0.55)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- CSS Separado -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="font-sans antialiased selection:bg-gold-400/30 selection:text-gold-200">
+
+    <!-- BARRA DE PROGRESSO FIXA NO TOPO -->
+    <header class="sticky top-0 z-40 backdrop-blur-md bg-obsidian-950/85 border-b border-white/10">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-full bg-gold-400/15 border border-gold-400/40 flex items-center justify-center shrink-0">
+                    <i data-lucide="trophy" class="w-4 h-4 text-gold-300"></i>
+                </div>
+                <span class="font-display font-bold text-xs sm:text-sm tracking-wider text-gold-200 truncate">
+                    Esfirras &amp; Victin Awards
+                </span>
+            </div>
+
+            <div class="flex items-center gap-3 w-40 sm:w-64 shrink-0">
+                <div class="flex-1 h-2 bg-obsidian-700 rounded-full overflow-hidden border border-white/5">
+                    <div id="progressBar" class="h-full w-0 bg-gradient-to-r from-gold-500 via-gold-300 to-gold-100 rounded-full transition-all duration-300 ease-out"></div>
+                </div>
+                <span id="progressText" class="text-xs font-semibold text-gold-200 tabular-nums whitespace-nowrap">
+                    0/11
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="max-w-6xl mx-auto px-4 pt-10 pb-20">
+
+        <!-- HERO / CABEÇALHO ESTILO OSCAR -->
+        <section class="text-center max-w-3xl mx-auto mb-12 animate-fade-up">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gold-400/10 border border-gold-400/30 text-gold-300 text-xs font-semibold uppercase tracking-[0.2em] mb-5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                Edição Oficial 2026
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            </div>
+
+            <h1 class="font-display font-extrabold text-3xl sm:text-5xl md:text-6xl leading-tight tracking-wide text-gold-gradient mb-4 drop-shadow-sm">
+                Esfirras dos cornos e o victin Awards
+            </h1>
+
+            <p class="text-zinc-400 text-sm sm:text-base leading-relaxed max-w-xl mx-auto">
+                A maior premiação da resenha chegou! Escolha seus favoritos em cada uma das 11 categorias abaixo e registre seu voto oficial. Os resultados são secretos e apurados apenas pela organização.
+            </p>
+        </section>
+
+        <!-- AVISO CASO O USUÁRIO JÁ TENHA VOTADO NESTE NAVEGADOR -->
+        <div id="alreadyVotedBanner" class="hidden max-w-2xl mx-auto mb-10 rounded-2xl bg-gradient-to-r from-gold-400/10 via-obsidian-800 to-gold-400/10 border border-gold-400/35 p-6 text-center shadow-gold-glow animate-fade-up">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-gold-400/20 border border-gold-400/50 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-6 h-6 text-gold-300"></i>
+            </div>
+            <h2 class="font-display text-xl font-bold text-gold-200 mb-1">Seu voto já foi registrado!</h2>
+            <p class="text-zinc-300 text-sm mb-4">
+                Obrigado por participar, <span id="lastVoterName" class="text-gold-300 font-semibold">comparsa</span>! Obrigado por ajudar a coroar os melhores (e piores) do ano.
+            </p>
+            <button type="button" onclick="resetVoteForm()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-obsidian-700 hover:bg-obsidian-900 border border-white/10 text-xs font-medium text-zinc-200 transition cursor-pointer">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                Votar novamente (ou outro amigo no mesmo celular)
+            </button>
+        </div>
+
+        <!-- FORMULÁRIO DE VOTAÇÃO -->
+        <form id="votingForm" novalidate class="space-y-10">
+
+            <!-- CAMPO DE NOME / APELIDO DO VOTANTE -->
+            <div class="max-w-xl mx-auto bg-obsidian-900/90 border border-white/10 rounded-2xl p-5 sm:p-6 shadow-xl backdrop-blur-sm">
+                <label for="voterName" class="flex items-center gap-2 text-sm font-semibold text-gold-200 mb-2">
+                    <i data-lucide="user-circle" class="w-4 h-4 text-gold-400"></i>
+                    Seu Nome ou Apelido no Grupo <span class="text-red-400">*</span>
+                </label>
+                <input
+                    type="text"
+                    id="voterName"
+                    name="voterName"
+                    placeholder="Ex: Vitinho, Calebe, Lwan..."
+                    required
+                    class="w-full px-4 py-3 rounded-xl bg-obsidian-950 border border-white/15 focus:border-gold-400 focus:ring-2 focus:ring-gold-400/25 outline-none text-white placeholder-zinc-500 text-sm transition"
+                >
+                <p class="text-[11px] text-zinc-500 mt-2">
+                    Apenas o organizador verá quem votou e a contagem final.
+                </p>
+            </div>
+
+            <!-- CONTAINER ONDE AS 11 CATEGORIAS SERÃO RENDERIZADAS VIA JS -->
+            <div id="categoriesContainer" class="space-y-10"></div>
+
+            <!-- MENSAGEM DE ERRO DE VALIDAÇÃO -->
+            <div id="validationMessage" class="hidden max-w-2xl mx-auto rounded-xl bg-red-950/60 border border-red-500/40 px-4 py-3 text-red-200 text-sm flex items-start gap-3">
+                <i data-lucide="alert-circle" class="w-5 h-5 text-red-400 shrink-0 mt-0.5"></i>
+                <span id="validationText">Preencha todas as categorias antes de enviar.</span>
+            </div>
+
+            <!-- BOTÃO FINAL DE ENVIO -->
+            <div class="pt-4 text-center">
+                <button
+                    type="submit"
+                    id="submitBtn"
+                    class="btn-gold inline-flex items-center justify-center gap-3 px-10 py-4 rounded-2xl font-display font-bold text-base sm:text-lg tracking-wider shadow-gold-glow w-full sm:w-auto cursor-pointer"
+                >
+                    <i data-lucide="send" class="w-5 h-5"></i>
+                    Enviar Meus Votos
+                </button>
+                <p class="text-xs text-zinc-500 mt-3">
+                    Confira suas escolhas antes de confirmar. Cada categoria aceita 1 voto.
+                </p>
+            </div>
+        </form>
+    </main>
+
+    <!-- RODAPÉ COM ACESSO SECRETO DO ORGANIZADOR -->
+    <footer class="border-t border-white/10 bg-obsidian-950/90 py-8 px-4">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+            <p>© 2026 Esfirras dos cornos e o victin Awards • Feito para a resenha.</p>
+
+            <button
+                type="button"
+                onclick="openAdminLogin()"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-zinc-500 hover:text-gold-300 hover:bg-white/5 border border-transparent hover:border-gold-400/20 transition cursor-pointer"
+                title="Acesso restrito ao organizador"
+            >
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                Área do Organizador
+            </button>
+        </div>
+    </footer>
+
+    <!-- MODAL DE SUCESSO APÓS VOTAR -->
+    <div id="successModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-obsidian-900 border border-gold-400/50 rounded-3xl max-w-md w-full p-8 text-center shadow-gold-glow-strong relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-gold-400 to-transparent"></div>
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gold-400/20 border border-gold-400/60 flex items-center justify-center">
+                <i data-lucide="crown" class="w-8 h-8 text-gold-300"></i>
+            </div>
+            <h3 class="font-display text-2xl font-bold text-gold-gradient mb-2">Voto Confirmado!</h3>
+            <p class="text-zinc-300 text-sm mb-6 leading-relaxed">
+                Seus votos foram registrados com sucesso no <strong class="text-gold-200">Esfirras dos cornos e o victin Awards</strong>. Agora é só aguardar a grande cerimônia!
+            </p>
+            <button
+                type="button"
+                onclick="closeSuccessModal()"
+                class="btn-gold w-full py-3 rounded-xl font-bold text-sm tracking-wide cursor-pointer"
+            >
+                Fechar
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE LOGIN DO ADMIN -->
+    <div id="adminLoginModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+        <div class="bg-obsidian-900 border border-white/15 rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2 text-gold-300 font-display font-bold text-lg">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    Acesso Admin
+                </div>
+                <button type="button" onclick="closeAdminLogin()" class="text-zinc-400 hover:text-white p-1 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-zinc-400 mb-4">
+                Digite a senha do organizador para visualizar a contagem secreta de votos.
+            </p>
+            <form onsubmit="handleAdminLogin(event)" class="space-y-3">
+                <input
+                    type="password"
+                    id="adminPasswordInput"
+                    placeholder="Senha do organizador"
+                    class="w-full px-4 py-2.5 rounded-xl bg-obsidian-950 border border-white/15 focus:border-gold-400 outline-none text-white text-sm"
+                >
+                <p id="adminLoginError" class="hidden text-xs text-red-400">Senha incorreta. Tente novamente.</p>
+                <button type="submit" class="btn-gold w-full py-2.5 rounded-xl font-bold text-sm cursor-pointer">
+                    Entrar no Painel
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- PAINEL ADMIN COMPLETO (SECRETO) -->
+    <div id="adminPanelModal" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-md overflow-y-auto">
+        <div class="min-h-screen px-4 py-8 max-w-5xl mx-auto">
+            <div class="bg-obsidian-900 border border-gold-400/30 rounded-3xl overflow-hidden shadow-2xl">
+                <!-- Topo do Painel -->
+                <div class="bg-obsidian-950 border-b border-white/10 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2 text-gold-300 font-display font-bold text-xl">
+                            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                            Painel do Organizador
+                        </div>
+                        <p class="text-xs text-zinc-400 mt-0.5">
+                            Total de votos salvos neste navegador: <span id="adminTotalVotes" class="text-gold-300 font-bold">0</span>
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="exportVotesJSON()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-white/10 text-xs font-medium text-zinc-200 transition cursor-pointer">
+                            <i data-lucide="file-json" class="w-3.5 h-3.5 text-gold-300"></i>
+                            Exportar JSON
+                        </button>
+                        <button type="button" onclick="exportVotesCSV()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-white/10 text-xs font-medium text-zinc-200 transition cursor-pointer">
+                            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            Exportar CSV
+                        </button>
+                        <button type="button" onclick="confirmClearVotes()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600/20 hover:bg-red-600/40 border border-red-500/40 text-xs font-semibold text-red-200 transition cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            Limpar Todos os Votos
+                        </button>
+                        <button type="button" onclick="closeAdminPanel()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white transition cursor-pointer">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            Fechar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Abas do Painel -->
+                <div class="px-6 pt-4 border-b border-white/10 flex gap-4 text-xs sm:text-sm overflow-x-auto">
+                    <button type="button" onclick="switchAdminTab('results')" id="tabResultsBtn" class="pb-3 border-b-2 border-gold-400 text-gold-300 font-semibold whitespace-nowrap cursor-pointer">
+                        Contagem por Categoria
+                    </button>
+                    <button type="button" onclick="switchAdminTab('voters')" id="tabVotersBtn" class="pb-3 border-b-2 border-transparent text-zinc-400 hover:text-white font-medium whitespace-nowrap cursor-pointer">
+                        Quem Já Votou
+                    </button>
+                    <button type="button" onclick="switchAdminTab('github')" id="tabGithubBtn" class="pb-3 border-b-2 border-transparent text-zinc-400 hover:text-white font-medium whitespace-nowrap cursor-pointer">
+                        Como Receber Votos Online (GitHub Pages)
+                    </button>
+                </div>
+
+                <!-- Conteúdo das Abas -->
+                <div class="p-6">
+                    <!-- Feedback quando limpar votos -->
+                    <div id="adminToast" class="hidden mb-5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 px-4 py-3 text-emerald-200 text-xs font-medium flex items-center gap-2">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                        <span id="adminToastText">Todos os votos foram apagados com sucesso.</span>
+                    </div>
+
+                    <!-- Aba 1: Resultados -->
+                    <div id="adminTabResults" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+
+                    <!-- Aba 2: Lista de Votantes -->
+                    <div id="adminTabVoters" class="hidden space-y-3"></div>
+
+                    <!-- Aba 3: Instruções GitHub Pages / Formspree / Firebase -->
+                    <div id="adminTabGithub" class="hidden space-y-4 text-sm text-zinc-300 leading-relaxed">
+                        <div class="rounded-2xl bg-gold-400/10 border border-gold-400/30 p-4">
+                            <h4 class="font-bold text-gold-200 mb-1 flex items-center gap-2">
+                                <i data-lucide="info" class="w-4 h-4"></i>
+                                Por que os votos ficam no localStorage por padrão?
+                            </h4>
+                            <p class="text-xs text-zinc-300">
+                                O GitHub Pages é uma hospedagem estática (só HTML, CSS e JS). Por isso, o <code>localStorage</code> salva os votos apenas no celular/PC de quem votou. Para <strong>você receber todos os votos dos seus amigos em um só lugar</strong>, use uma das opções gratuitas abaixo:
+                            </p>
+                        </div>
+
+                        <div class="rounded-2xl bg-obsidian-950 border border-white/10 p-4 space-y-2">
+                            <h4 class="font-bold text-white">Opção 1 (Mais fácil - 2 minutos): Formspree ou Web3Forms</h4>
+                            <ol class="list-decimal list-inside text-xs text-zinc-400 space-y-1">
+                                <li>Crie uma conta gratuita em <strong>formspree.io</strong> (ou <strong>web3forms.com</strong>).</li>
+                                <li>Copie o link do formulário (ex: <code>https://formspree.io/f/SEU_ID</code>).</li>
+                                <li>No arquivo <code>script.js</code>, procure por <code>ENDPOINT_VOTOS_ONLINE</code> e cole seu link lá!</li>
+                                <li>Pronto! Todo voto enviado pelos seus amigos chega direto no seu e-mail e no painel do Formspree, sem ninguém ver a contagem.</li>
+                            </ol>
+                        </div>
+
+                        <div class="rounded-2xl bg-obsidian-950 border border-white/10 p-4 space-y-2">
+                            <h4 class="font-bold text-white">Opção 2 (Tempo real): Google Sheets ou Firebase Firestore</h4>
+                            <p class="text-xs text-zinc-400">
+                                Você também pode conectar um <strong>Google Apps Script</strong> ligado a uma planilha do Google Sheets ou usar o <strong>Firebase Firestore</strong> dentro da função <code>handleVoteSubmit()</code> no arquivo <code>script.js</code>.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIRMAÇÃO PARA LIMPAR TODOS OS VOTOS -->
+    <div id="clearConfirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-obsidian-900 border border-red-500/40 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-red-500/15 border border-red-500/40 flex items-center justify-center">
+                <i data-lucide="alert-triangle" class="w-6 h-6 text-red-400"></i>
+            </div>
+            <h4 class="font-bold text-white text-lg mb-2">Limpar todos os votos?</h4>
+            <p class="text-xs text-zinc-400 mb-5">
+                Isso vai apagar permanentemente todos os votos salvos neste navegador e reiniciar o formulário. Essa ação não pode ser desfeita.
+            </p>
+            <div class="flex gap-3">
+                <button type="button" onclick="closeClearConfirm()" class="flex-1 py-2.5 rounded-xl bg-obsidian-800 text-zinc-200 text-xs font-semibold hover:bg-obsidian-700 cursor-pointer">
+                    Cancelar
+                </button>
+                <button type="button" onclick="clearAllVotes()" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-500 cursor-pointer">
+                    Sim, Limpar Tudo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Separado -->
+    <script src="script.js"></script>
+</body>
+</html>
